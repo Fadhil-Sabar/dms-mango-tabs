@@ -1,0 +1,18 @@
+{
+	"id": "mangoTabs",
+	"name": "Mango Tabs",
+	"description": "Tab list of the windows on the active mango tag, in mango client order",
+	"version": "1.0.0",
+	"author": "Fadhil-Sabar",
+	"type": "widget",
+	"capabilities": [
+		"dankbar-widget"
+	],
+	"component": "./MangoTabs.qml",
+	"icon": "tab",
+	"permissions": [
+		"settings_read",
+		"settings_write"
+	],
+	"settings": "./MangoTabsSettings.qml"
+}

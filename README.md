@@ -1,0 +1,48 @@
+# Mango Tabs
+
+A [DankMaterialShell](https://github.com/AvengeMedia/DankMaterialShell) bar widget that lists the windows on the active [mango](https://github.com/mangowm/mango) tag as tabs.
+
+Tabs follow mango's own client order, the same order `focusdir left/right` walks in the monocle layout, so it can replace mango's built-in monocle tab bar (`monocle_tab_mode=0`).
+
+## Features
+
+- Window icon per tab, title on the focused tab (configurable)
+- Click to focus, middle click to close, scroll to cycle focus
+- Colors and fonts follow the DMS theme
+- Width and color transitions use the DMS animation timing and respect reduce motion
+- Optional: show only while the active tag uses the monocle layout
+
+## Requirements
+
+- DankMaterialShell with mango support (`MangoService`)
+- mango compositor
+
+## Install
+
+```sh
+git clone https://github.com/Fadhil-Sabar/dms-mango-tabs ~/.config/DankMaterialShell/plugins/mangoTabs
+```
+
+Then enable **Mango Tabs** in DMS Settings → Plugins and add it to a bar section.
+
+To use it instead of mango's tab bar, set this in `~/.config/mango/config.conf`:
+
+```ini
+monocle_tab_mode=0
+```
+
+## Settings
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| Window titles | Focused window only | Show titles on the focused tab, all tabs, or none |
+| Max title width | 240 px | Longer titles are elided |
+| Only in monocle layout | Off | Hide the widget when the active tag uses another layout |
+| Include floating windows | Off | List floating windows too |
+| Middle click closes window | On | |
+| Scroll to cycle focus | On | |
+| Animations | On | Also disabled when DMS reduce motion is on |
+
+## License
+
+MIT
