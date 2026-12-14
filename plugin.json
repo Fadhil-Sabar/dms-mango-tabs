@@ -1,18 +1,22 @@
 {
 	"id": "mangoTabs",
 	"name": "Mango Tabs",
-	"description": "Tab list of the windows on the active mango tag, in mango client order",
+	"description": "Mango window tabs for the bar and a DMS styled Alt+Tab switcher, in mango client order",
 	"version": "1.0.0",
 	"author": "Fadhil-Sabar",
-	"type": "widget",
+	"type": "composite",
 	"capabilities": [
-		"dankbar-widget"
+		"dankbar-widget",
+		"daemon"
 	],
-	"component": "./MangoTabs.qml",
 	"icon": "tab",
 	"permissions": [
 		"settings_read",
 		"settings_write"
 	],
-	"settings": "./MangoTabsSettings.qml"
+	"settings": "./MangoTabsSettings.qml",
+	"components": {
+		"daemon": "./MangoSwitcher.qml",
+		"widget": "./MangoTabs.qml"
+	}
 }

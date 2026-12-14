@@ -63,6 +63,27 @@ PluginSettings {
 		defaultValue: true
 	}
 
+	SelectionSetting {
+		settingKey: "switcherScope"
+		label: "Alt+Tab switcher scope"
+		description: "Windows listed by the switcher (dms ipc call mangoSwitcher next)"
+		options: [
+			{
+				"label": "All windows",
+				"value": "all"
+			},
+			{
+				"label": "Current monitor",
+				"value": "monitor"
+			},
+			{
+				"label": "Current tag",
+				"value": "tag"
+			}
+		]
+		defaultValue: "all"
+	}
+
 	ToggleSetting {
 		settingKey: "animations"
 		label: "Animations"
