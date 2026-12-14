@@ -22,6 +22,8 @@ bind=ALT,Tab,spawn,dms ipc call mangoSwitcher next
 bind=ALT+SHIFT,Tab,spawn,dms ipc call mangoSwitcher prev
 ```
 
+Each window gets a thumbnail once it has stayed focused and visible for about a second. The plugin captures one frame of the output inside DMS and crops it, so no extra process or file is involved, and thumbnails are kept in memory only. Windows that were never focused, or that sit on a hidden tag, show their icon until they get one.
+
 Release Alt or press Enter to switch, Esc to cancel. Arrow keys and mouse clicks work too. Other IPC calls: `commit`, `cancel`.
 
 ## Requirements
@@ -54,6 +56,7 @@ monocle_tab_mode=0
 | Middle click closes window | On | |
 | Scroll to cycle focus | On | |
 | Alt+Tab switcher scope | All windows | All windows, current monitor, or current tag |
+| Alt+Tab window previews | On | Snapshot thumbnails in the switcher |
 | Animations | On | Also disabled when DMS reduce motion is on |
 
 ## License

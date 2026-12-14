@@ -15,6 +15,10 @@ PluginComponent {
 
 	readonly property bool animate: (pluginData.animations ?? true) && !SettingsData.reduceMotion
 	readonly property string scope: pluginData.switcherScope ?? "all"
+	readonly property bool showPreview: pluginData.switcherPreview ?? true
+	readonly property int previewWidth: 240
+	readonly property int previewHeight: 150
+
 
 	property var mru: []
 	property bool open: false
@@ -91,6 +95,120 @@ PluginComponent {
 
 	function cancel() {
 		open = false;
+	}
+
+	property var snapshots: ({})
+	property int snapshotGen: 0
+	property int pendingSnapId: -1
+	readonly property var focusedClient: (MangoService.windows || []).find(w => w.is_focused) || null
+	readonly property int focusedId: focusedClient ? focusedClient.id : -1
+
+	onFocusedIdChanged: {
+		if (!showPreview || focusedId < 0)
+			return;
+		snapDelay.restart();
+	}
+
+	Timer {
+		id: snapDelay
+		interval: 1000
+		onTriggered: root.takeSnapshot()
+	}
+
+	Timer {
+		id: grabDelay
+		interval: 120
+		onTriggered: root.grabSnapshot()
+	}
+
+	function takeSnapshot() {
+		const c = focusedClient;
+		if (!c || open || !c.is_visible || c.is_minimized || c.width <= 0 || c.height <= 0)
+			return;
+		pendingSnapId = c.id;
+		snapper.client = c;
+		snapView.captureFrame();
+		grabDelay.restart();
+	}
+
+	function grabSnapshot() {
+		const c = snapper.client;
+		if (!c || c.id !== pendingSnapId)
+			return;
+		const id = c.id;
+		snapper.grabToImage(result => {
+			const next = Object.assign({}, root.snapshots);
+			next[id] = result;
+			root.snapshots = next;
+			root.snapshotGen++;
+		}, Qt.size(snapper.width, snapper.height));
+	}
+
+	function pruneSnapshots() {
+		const ids = (MangoService.windows || []).map(w => w.id);
+		let changed = false;
+		const next = {};
+		for (const key in snapshots) {
+			if (ids.includes(Number(key)))
+				next[key] = snapshots[key];
+			else
+				changed = true;
+		}
+		if (changed)
+			snapshots = next;
+	}
+
+	Connections {
+		target: MangoService
+		function onWindowsChanged() {
+			root.pruneSnapshots();
+		}
+	}
+
+	PanelWindow {
+		id: snapWindow
+
+		readonly property var output: root.focusedClient ? MangoService.outputs[root.focusedClient.monitor] : null
+
+		screen: Quickshell.screens.find(sc => root.focusedClient && sc.name === root.focusedClient.monitor) || Quickshell.screens[0]
+		visible: root.showPreview
+		color: "transparent"
+		implicitWidth: 1
+		implicitHeight: 1
+		mask: Region {}
+
+		WlrLayershell.namespace: "dms:mango-switcher-snap"
+		WlrLayershell.layer: WlrLayershell.Background
+		WlrLayershell.exclusiveZone: 0
+		WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+		anchors {
+			left: true
+			top: true
+		}
+
+		Item {
+			id: snapper
+
+			property var client: null
+			readonly property real k: client && client.width > 0 ? Math.min(root.previewWidth / client.width, root.previewHeight / client.height) : 0.2
+
+			x: 2
+			y: 2
+			width: client ? Math.max(1, Math.round(client.width * k)) : 1
+			height: client ? Math.max(1, Math.round(client.height * k)) : 1
+			clip: true
+
+			ScreencopyView {
+				id: snapView
+				captureSource: root.showPreview ? snapWindow.screen : null
+				live: false
+				x: snapper.client ? -(snapper.client.x - (snapWindow.output ? snapWindow.output.x : 0)) * snapper.k : 0
+				y: snapper.client ? -(snapper.client.y - (snapWindow.output ? snapWindow.output.y : 0)) * snapper.k : 0
+				width: snapWindow.screen.width * snapper.k
+				height: snapWindow.screen.height * snapper.k
+			}
+		}
 	}
 
 	IpcHandler {
@@ -173,7 +291,7 @@ PluginComponent {
 		Rectangle {
 			id: card
 
-			readonly property int columns: Math.max(1, Math.min(root.entries.length, 6))
+			readonly property int columns: Math.max(1, Math.min(root.entries.length, root.showPreview ? 4 : 6))
 
 			anchors.centerIn: parent
 			width: grid.implicitWidth + Theme.spacingL * 2
@@ -223,8 +341,11 @@ PluginComponent {
 						readonly property bool isSelected: root.selected === index
 						readonly property string appId: modelData.appid || ""
 
-						width: 148
-						height: 132
+						readonly property string snapshot: (root.snapshotGen, root.snapshots[modelData.id] ? root.snapshots[modelData.id].url : "")
+						readonly property real aspect: (modelData.width > 0 && modelData.height > 0) ? modelData.width / modelData.height : 16 / 10
+
+						width: root.showPreview ? root.previewWidth + Theme.spacingM * 2 : 148
+						height: root.showPreview ? root.previewHeight + 72 : 132
 						radius: Theme.cornerRadius
 						color: isSelected ? Theme.secondaryContainer : (itemMouse.containsMouse ? Theme.withAlpha(Theme.onSurface, Theme.stateLayerHover) : "transparent")
 
@@ -242,10 +363,42 @@ PluginComponent {
 							width: parent.width - Theme.spacingM * 2
 							spacing: Theme.spacingS
 
+							Item {
+								visible: root.showPreview
+								anchors.horizontalCenter: parent.horizontalCenter
+								width: root.previewWidth
+								height: root.previewHeight
+
+								ClippingRectangle {
+									anchors.centerIn: parent
+									width: item.aspect >= root.previewWidth / root.previewHeight ? parent.width : parent.height * item.aspect
+									height: item.aspect >= root.previewWidth / root.previewHeight ? parent.width / item.aspect : parent.height
+									radius: Theme.cornerRadiusS
+									color: Theme.surfaceContainerHigh
+
+									Image {
+										anchors.fill: parent
+										source: item.snapshot
+										fillMode: Image.PreserveAspectCrop
+										smooth: true
+										visible: item.snapshot !== ""
+									}
+
+									IconImage {
+										anchors.centerIn: parent
+										visible: item.snapshot === ""
+										width: 48
+										height: 48
+										source: item.appId ? Paths.getAppIcon(item.appId, DesktopEntries.heuristicLookup(item.appId)) : ""
+										asynchronous: true
+									}
+								}
+							}
+
 							IconImage {
 								anchors.horizontalCenter: parent.horizontalCenter
-								width: 56
-								height: 56
+								width: root.showPreview ? 20 : 56
+								height: width
 								source: item.appId ? Paths.getAppIcon(item.appId, DesktopEntries.heuristicLookup(item.appId)) : ""
 								asynchronous: true
 							}

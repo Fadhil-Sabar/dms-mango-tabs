@@ -85,6 +85,13 @@ PluginSettings {
 	}
 
 	ToggleSetting {
+		settingKey: "switcherPreview"
+		label: "Alt+Tab window previews"
+		description: "Thumbnail of each window, taken after it stays focused and visible for a second. Kept in memory only"
+		defaultValue: true
+	}
+
+	ToggleSetting {
 		settingKey: "animations"
 		label: "Animations"
 		description: "Also disabled when DMS reduce motion is on"
