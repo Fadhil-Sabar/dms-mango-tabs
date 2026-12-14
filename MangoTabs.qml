@@ -73,7 +73,11 @@ PluginComponent {
 		}
 	}
 
-	onTabsChanged: syncModel()
+	onTabsChanged: {
+		syncModel();
+		if (expectedOrder !== null && tabs.map(c => c.id).join(",") === expectedOrder)
+			resetDrag();
+	}
 	Component.onCompleted: syncModel()
 
 	function focusClient(id) {
@@ -82,6 +86,50 @@ PluginComponent {
 
 	function closeClient(id) {
 		MangoService.dispatch("killclient client," + id);
+	}
+
+	property int dragIndex: -1
+	property int dropIndex: -1
+	property real dragDelta: 0
+	property real dragWidth: 0
+	property bool settling: false
+	property var expectedOrder: null
+
+	function moveClient(cid, steps) {
+		const dir = steps > 0 ? "next" : "prev";
+		for (let i = 0; i < Math.abs(steps); i++)
+			MangoService.dispatch("exchange_stack_client," + dir + " client," + cid);
+	}
+
+	function resetDrag() {
+		settling = true;
+		dragIndex = -1;
+		dropIndex = -1;
+		dragDelta = 0;
+		dragWidth = 0;
+		expectedOrder = null;
+		settleTimer.stop();
+		Qt.callLater(() => root.settling = false);
+	}
+
+	function finishDrag(cid) {
+		const steps = dropIndex - dragIndex;
+		if (steps === 0) {
+			resetDrag();
+			return;
+		}
+		const ids = tabs.map(c => c.id);
+		const moved = ids.splice(dragIndex, 1)[0];
+		ids.splice(dropIndex, 0, moved);
+		expectedOrder = ids.join(",");
+		moveClient(cid, steps);
+		settleTimer.restart();
+	}
+
+	Timer {
+		id: settleTimer
+		interval: 600
+		onTriggered: root.resetDrag()
 	}
 
 	function cycle(delta) {
@@ -101,12 +149,40 @@ PluginComponent {
 			}
 
 			Repeater {
+				id: tabRepeater
 				model: tabModel
 
 				Rectangle {
 					id: tab
 
 					required property int cid
+					required property int index
+					readonly property bool dragged: root.dragIndex === index
+					readonly property real shiftX: {
+						if (root.dragIndex < 0)
+							return 0;
+						if (dragged)
+							return root.dragDelta;
+						const gap = root.dragWidth + Theme.spacingXS;
+						if (root.dragIndex < root.dropIndex && index > root.dragIndex && index <= root.dropIndex)
+							return -gap;
+						if (root.dragIndex > root.dropIndex && index >= root.dropIndex && index < root.dragIndex)
+							return gap;
+						return 0;
+					}
+
+					z: dragged ? 1 : 0
+					transform: Translate {
+						x: tab.shiftX
+
+						Behavior on x {
+							enabled: root.animate && !tab.dragged && !root.settling
+							NumberAnimation {
+								duration: Theme.expressiveDurations.expressiveFastSpatial
+								easing.type: Theme.emphasizedEasing
+							}
+						}
+					}
 					readonly property var client: root.clientMap[cid] || ({})
 					readonly property bool focused: client.is_focused === true
 					readonly property string appId: client.appid || ""
@@ -210,18 +286,78 @@ PluginComponent {
 
 					MouseArea {
 						id: tabMouse
+
+						property real pressX: 0
+						property bool dragging: false
+
+						function sceneX(mouse) {
+							return mapToItem(null, mouse.x, mouse.y).x;
+						}
+
+						function dropFor(delta) {
+							const center = tab.x + tab.width / 2 + delta;
+							let drop = 0;
+							for (let i = 0; i < tabRepeater.count; i++) {
+								const item = tabRepeater.itemAt(i);
+								if (!item || i === tab.index)
+									continue;
+								if (item.x + item.width / 2 < center)
+									drop++;
+							}
+							return drop;
+						}
+
 						anchors.fill: parent
 						hoverEnabled: true
-						cursorShape: Qt.PointingHandCursor
+						cursorShape: dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
 						acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-						onClicked: mouse => {
+						preventStealing: true
+
+						onPressed: mouse => {
+							if (mouse.button !== Qt.LeftButton || root.expectedOrder !== null)
+								return;
+							pressX = sceneX(mouse);
+							dragging = false;
+						}
+
+						onPositionChanged: mouse => {
+							if (!(mouse.buttons & Qt.LeftButton) || root.expectedOrder !== null)
+								return;
+							const delta = sceneX(mouse) - pressX;
+							if (!dragging && Math.abs(delta) > 6) {
+								dragging = true;
+								root.dragWidth = tab.width;
+								root.dragIndex = tab.index;
+							}
+							if (dragging) {
+								root.dragDelta = delta;
+								root.dropIndex = dropFor(delta);
+							}
+						}
+
+						onReleased: mouse => {
 							if (mouse.button === Qt.MiddleButton) {
 								if (root.middleClickClose)
 									root.closeClient(tab.cid);
-							} else {
+								return;
+							}
+							if (mouse.button !== Qt.LeftButton)
+								return;
+							if (dragging) {
+								dragging = false;
+								root.finishDrag(tab.cid);
+							} else if (root.expectedOrder === null) {
 								root.focusClient(tab.cid);
 							}
 						}
+
+						onCanceled: {
+							if (dragging) {
+								dragging = false;
+								root.resetDrag();
+							}
+						}
+
 						onWheel: wheel => {
 							if (root.scrollToCycle)
 								root.cycle(wheel.angleDelta.y < 0 ? 1 : -1);

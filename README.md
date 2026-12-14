@@ -8,6 +8,7 @@ Tabs follow mango's own client order, the same order `focusdir left/right` walks
 
 - Window icon per tab, title on the focused tab (configurable)
 - Click to focus, middle click to close, scroll to cycle focus
+- Drag a tab to reorder windows (uses `exchange_stack_client`, the same client order mango uses in monocle)
 - Colors and fonts follow the DMS theme
 - Width and color transitions use the DMS animation timing and respect reduce motion
 - Optional: show only while the active tag uses the monocle layout
