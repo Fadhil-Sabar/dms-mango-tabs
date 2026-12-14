@@ -30,7 +30,9 @@ bind=ALT+SHIFT,Tab,spawn,dms ipc call mangoSwitcher prev
 
 Each window gets a thumbnail once it has stayed focused and visible for about a second. The plugin captures one frame of the output inside DMS and crops it, so no extra process or file is involved, and thumbnails are kept in memory only. Windows that were never focused, or that sit on a hidden tag, show their icon until they get one.
 
-Release Alt or press Enter to switch, Esc to cancel. Arrow keys and mouse clicks work too. Other IPC calls: `commit`, `cancel`.
+Release Alt or press Enter to switch, Esc to cancel.
+
+A quick Alt+Tab can release Alt before the switcher gets keyboard focus, so the switcher also runs `alt-release-watch.py`, which reads the Alt key state from evdev and exits as soon as Alt is up. It only looks at the Alt keys and needs your user in the `input` group. Without that, use Enter to switch. Arrow keys and mouse clicks work too. Other IPC calls: `commit`, `cancel`.
 
 ## Requirements
 

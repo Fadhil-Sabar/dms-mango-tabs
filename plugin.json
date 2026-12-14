@@ -12,7 +12,8 @@
 	"icon": "tab",
 	"permissions": [
 		"settings_read",
-		"settings_write"
+		"settings_write",
+		"process"
 	],
 	"settings": "./MangoTabsSettings.qml",
 	"components": {

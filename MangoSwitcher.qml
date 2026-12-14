@@ -77,6 +77,7 @@ PluginComponent {
 				return;
 			selected = entries.length > 1 ? (delta > 0 ? 1 : entries.length - 1) : 0;
 			open = true;
+			altWatch.running = true;
 			return;
 		}
 		if (entries.length === 0)
@@ -84,16 +85,43 @@ PluginComponent {
 		selected = (selected + delta + entries.length) % entries.length;
 	}
 
+	Process {
+		id: altWatch
+		command: ["python3", "-I", Qt.resolvedUrl("alt-release-watch.py").toString().replace("file://", "")]
+		stdout: SplitParser {
+			onRead: line => {
+				if (line.trim() === "released")
+					root.commit();
+			}
+		}
+	}
+
+	property int pendingFocusId: -1
+
+	Timer {
+		id: focusDelay
+		interval: 60
+		onTriggered: {
+			if (root.pendingFocusId >= 0)
+				MangoService.dispatch("focusid client," + root.pendingFocusId);
+			root.pendingFocusId = -1;
+		}
+	}
+
 	function commit() {
+		altWatch.running = false;
 		if (!open)
 			return;
 		const w = entries[selected];
 		open = false;
-		if (w)
-			MangoService.dispatch("focusid client," + w.id);
+		if (w) {
+			pendingFocusId = w.id;
+			focusDelay.restart();
+		}
 	}
 
 	function cancel() {
+		altWatch.running = false;
 		open = false;
 	}
 
