@@ -22,6 +22,7 @@ PluginComponent {
 
 	property var mru: []
 	property bool open: false
+	property bool shown: false
 	property int selected: 0
 	property var entries: []
 
@@ -78,6 +79,7 @@ PluginComponent {
 			selected = entries.length > 1 ? (delta > 0 ? 1 : entries.length - 1) : 0;
 			open = true;
 			altWatch.running = true;
+			showDelay.restart();
 			return;
 		}
 		if (entries.length === 0)
@@ -87,7 +89,8 @@ PluginComponent {
 
 	Process {
 		id: altWatch
-		command: ["python3", "-I", Qt.resolvedUrl("alt-release-watch.py").toString().replace("file://", "")]
+		readonly property string dir: Qt.resolvedUrl(".").toString().replace("file://", "")
+		command: ["sh", "-c", 'if [ -x "$1/alt-release-watch" ]; then exec "$1/alt-release-watch"; fi; exec python3 -I "$1/alt-release-watch.py"', "sh", dir]
 		stdout: SplitParser {
 			onRead: line => {
 				if (line.trim() === "released")
@@ -97,6 +100,12 @@ PluginComponent {
 	}
 
 	property int pendingFocusId: -1
+
+	Timer {
+		id: showDelay
+		interval: 90
+		onTriggered: root.shown = root.open
+	}
 
 	Timer {
 		id: focusDelay
@@ -113,16 +122,25 @@ PluginComponent {
 		if (!open)
 			return;
 		const w = entries[selected];
+		const wasShown = shown;
+		showDelay.stop();
 		open = false;
-		if (w) {
+		shown = false;
+		if (!w)
+			return;
+		if (wasShown) {
 			pendingFocusId = w.id;
 			focusDelay.restart();
+		} else {
+			MangoService.dispatch("focusid client," + w.id);
 		}
 	}
 
 	function cancel() {
 		altWatch.running = false;
+		showDelay.stop();
 		open = false;
+		shown = false;
 	}
 
 	property var snapshots: ({})
@@ -267,13 +285,13 @@ PluginComponent {
 		id: overlay
 
 		screen: Quickshell.screens.find(s => s.name === root.outputName) || Quickshell.screens[0]
-		visible: root.open || card.opacity > 0
+		visible: root.shown || card.opacity > 0
 		color: "transparent"
 
 		WlrLayershell.namespace: "dms:mango-switcher"
 		WlrLayershell.layer: WlrLayershell.Overlay
 		WlrLayershell.exclusiveZone: -1
-		WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+		WlrLayershell.keyboardFocus: root.shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
 		anchors {
 			left: true
@@ -291,7 +309,7 @@ PluginComponent {
 		Item {
 			id: keys
 			anchors.fill: parent
-			focus: root.open
+			focus: root.shown
 
 			Keys.onPressed: event => {
 				if (event.key === Qt.Key_Escape) {
@@ -328,22 +346,21 @@ PluginComponent {
 			color: Theme.surfaceContainer
 			border.width: 1
 			border.color: Theme.outlineVariant
-			opacity: root.open ? 1 : 0
-			scale: root.open ? 1 : 0.96
+			opacity: root.shown ? 1 : 0
+			scale: root.shown ? 1 : 0.98
 
 			Behavior on opacity {
 				enabled: root.animate
 				NumberAnimation {
-					duration: Theme.expressiveDurations.expressiveFastEffects
-					easing.type: Easing.BezierSpline
-					easing.bezierCurve: Theme.expressiveCurves.expressiveFastEffects
+					duration: 90
+					easing.type: Easing.OutCubic
 				}
 			}
 
 			Behavior on scale {
 				enabled: root.animate
 				NumberAnimation {
-					duration: Theme.expressiveDurations.expressiveFastSpatial
+					duration: 120
 					easing.type: Theme.emphasizedEasing
 				}
 			}
@@ -376,15 +393,6 @@ PluginComponent {
 						height: root.showPreview ? root.previewHeight + 72 : 132
 						radius: Theme.cornerRadius
 						color: isSelected ? Theme.secondaryContainer : (itemMouse.containsMouse ? Theme.withAlpha(Theme.onSurface, Theme.stateLayerHover) : "transparent")
-
-						Behavior on color {
-							enabled: root.animate
-							ColorAnimation {
-								duration: Theme.expressiveDurations.expressiveFastEffects
-								easing.type: Easing.BezierSpline
-								easing.bezierCurve: Theme.expressiveCurves.expressiveFastEffects
-							}
-						}
 
 						Column {
 							anchors.centerIn: parent

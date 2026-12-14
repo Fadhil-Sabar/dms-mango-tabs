@@ -33,23 +33,38 @@ def alt_held(fds):
 	return False
 
 
+def keyboard_paths():
+	paths = []
+	try:
+		with open("/proc/bus/input/devices") as f:
+			blocks = f.read().split("\n\n")
+	except OSError:
+		return [p for p in glob.glob("/dev/input/event*")]
+	for block in blocks:
+		handlers = []
+		key_words = []
+		for line in block.splitlines():
+			if line.startswith("H: Handlers="):
+				handlers = line.split("=", 1)[1].split()
+			elif line.startswith("B: KEY="):
+				key_words = line.split("=", 1)[1].split()
+		if not key_words:
+			continue
+		words = [int(w, 16) for w in reversed(key_words)]
+		bits = struct.calcsize("l") * 8
+		if not any(k // bits < len(words) and words[k // bits] & (1 << (k % bits)) for k in ALT_KEYS):
+			continue
+		paths += ["/dev/input/" + h for h in handlers if h.startswith("event")]
+	return paths
+
+
 def open_keyboards():
 	fds = []
-	for path in glob.glob("/dev/input/event*"):
+	for path in keyboard_paths():
 		try:
-			fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+			fds.append(os.open(path, os.O_RDONLY | os.O_NONBLOCK))
 		except OSError:
 			continue
-		caps = bytearray(KEY_BYTES)
-		try:
-			fcntl.ioctl(fd, ioc_read(0x20 + EV_KEY, KEY_BYTES), caps)
-		except OSError:
-			os.close(fd)
-			continue
-		if any(has_bit(caps, k) for k in ALT_KEYS):
-			fds.append(fd)
-		else:
-			os.close(fd)
 	return fds
 
 

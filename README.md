@@ -32,7 +32,13 @@ Each window gets a thumbnail once it has stayed focused and visible for about a 
 
 Release Alt or press Enter to switch, Esc to cancel.
 
-A quick Alt+Tab can release Alt before the switcher gets keyboard focus, so the switcher also runs `alt-release-watch.py`, which reads the Alt key state from evdev and exits as soon as Alt is up. It only looks at the Alt keys and needs your user in the `input` group. Without that, use Enter to switch. Arrow keys and mouse clicks work too. Other IPC calls: `commit`, `cancel`.
+A quick Alt+Tab can release Alt before the switcher gets keyboard focus, so the switcher also runs a small watcher that reads the Alt key state from evdev and exits as soon as Alt is up. It only looks at the Alt keys and needs your user in the `input` group. Without that, use Enter to switch.
+
+The watcher is `alt-release-watch.py` by default. For a faster start, build the C version once and the plugin picks it up:
+
+```sh
+cc -O2 -o alt-release-watch alt-release-watch.c
+``` Arrow keys and mouse clicks work too. Other IPC calls: `commit`, `cancel`.
 
 ## Requirements
 
