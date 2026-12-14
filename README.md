@@ -2,6 +2,10 @@
 
 A [DankMaterialShell](https://github.com/AvengeMedia/DankMaterialShell) plugin for [mango](https://github.com/mangowm/mango): a bar widget that lists the windows on the active tag as tabs, and a DMS styled Alt+Tab switcher.
 
+![Tabs in the bar](screenshots/tabs.png)
+
+![Monocle layout with the tabs widget](screenshots/monocle.png)
+
 Tabs follow mango's own client order, the same order `focusdir left/right` walks in the monocle layout, so it can replace mango's built-in monocle tab bar (`monocle_tab_mode=0`).
 
 ## Features
@@ -14,6 +18,8 @@ Tabs follow mango's own client order, the same order `focusdir left/right` walks
 - Optional: show only while the active tag uses the monocle layout
 
 ## Alt+Tab switcher
+
+![Alt+Tab switcher with previews](screenshots/switcher.png)
 
 A daemon in the same plugin shows a window switcher in most recently used order. Bind it in `~/.config/mango/config.conf`:
 
